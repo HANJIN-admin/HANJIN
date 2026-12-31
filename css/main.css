@@ -660,6 +660,8 @@ footer.foot-slim{ background:var(--ink); color:#8ea294; padding:1.9rem clamp(1.2
 .nd-body pre{ background:var(--ink); color:#eef2ee; padding:1rem 1.2rem; border-radius:4px; overflow-x:auto; margin:0 0 1.2rem; }
 .nd-body pre code{ background:none; padding:0; color:inherit; }
 .nd-body img{ max-width:100%; border-radius:3px; display:block; margin:0.4rem 0 1.4rem; }
+.nd-video{ position:relative; width:100%; aspect-ratio:16/9; border-radius:8px; overflow:hidden; border:1px solid var(--border); box-shadow:var(--shadow); margin:0.4rem 0 1.4rem; background:var(--ink); }
+.nd-video iframe{ position:absolute; inset:0; width:100%; height:100%; border:none; display:block; }
 .nd-body hr{ border:none; border-top:1px solid var(--border); margin:1.8rem 0; }
 .nd-body .fallback{ color:#9aa398; }
 .nd-attachment{ display:inline-flex; margin-top:0.6rem; }

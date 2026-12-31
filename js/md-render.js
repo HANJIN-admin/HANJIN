@@ -93,6 +93,65 @@
     }
   }
 
+  // 유튜브 링크 자동 임베드: 본문에 유튜브 링크를 "한 줄에 단독으로" 붙여넣으면
+  // (일반 텍스트 링크든 [설명](링크) 형태든) 그 자리에 실제 재생되는 영상으로 바뀐다.
+  // 보안: 관리자가 입력한 href 문자열을 그대로 iframe에 꽂는 게 아니라, 호스트/경로를
+  // 엄격히 검사해 "영상 ID"만 뽑아낸 뒤 우리가 직접 만든 youtube-nocookie.com 주소로
+  // iframe을 새로 생성한다 — 위의 sanitize()가 이미 모든 <iframe>/<video> 태그를
+  // 통째로 제거한 "다음" 단계이므로, 임의의 iframe이 섞여 들어올 수 없다.
+  var YT_ID_RE = /^[a-zA-Z0-9_-]{6,15}$/;
+
+  function extractYouTubeId(href) {
+    var u;
+    try {
+      u = new URL(href, location.href);
+    } catch (e) {
+      return null;
+    }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    var host = u.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+    if (host === "youtu.be") {
+      var id = u.pathname.slice(1).split("/")[0];
+      return YT_ID_RE.test(id) ? id : null;
+    }
+    if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (u.pathname === "/watch") {
+        var v = u.searchParams.get("v");
+        return v && YT_ID_RE.test(v) ? v : null;
+      }
+      var m = u.pathname.match(/^\/(?:embed|shorts)\/([a-zA-Z0-9_-]{6,15})$/);
+      if (m) return m[1];
+    }
+    return null;
+  }
+
+  function embedVideos(root) {
+    var ps = root.querySelectorAll("p");
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      // 문단 안에 링크(<a>) 하나만 있고, 그 링크 앞뒤로 다른 글자가 없을 때만
+      // "링크를 혼자 올렸다"고 판단해서 임베드로 바꾼다. 문장 중간에 쓴 링크는
+      // 그냥 평범한 글자 링크로 그대로 남긴다.
+      if (p.children.length !== 1) continue;
+      var a = p.children[0];
+      if (a.tagName !== "A" || !a.hasAttribute("href")) continue;
+      if (p.textContent.trim() !== a.textContent.trim()) continue;
+      var vid = extractYouTubeId(a.getAttribute("href"));
+      if (!vid) continue;
+      var wrap = root.ownerDocument.createElement("div");
+      wrap.className = "nd-video";
+      var iframe = root.ownerDocument.createElement("iframe");
+      iframe.setAttribute("src", "https://www.youtube-nocookie.com/embed/" + vid);
+      iframe.setAttribute("title", "유튜브 동영상");
+      iframe.setAttribute("loading", "lazy");
+      iframe.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share");
+      iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+      iframe.setAttribute("allowfullscreen", "");
+      wrap.appendChild(iframe);
+      p.parentNode.replaceChild(wrap, p);
+    }
+  }
+
   function renderNewsBody(markdownText) {
     var raw = String(markdownText == null ? "" : markdownText);
     if (!raw.trim()) return "";
@@ -108,6 +167,8 @@
     // 2~3단계: 비활성 문서에서 파싱 + 허용 목록 기준 정리
     var doc = new DOMParser().parseFromString(html, "text/html");
     sanitize(doc.body);
+    // 4단계: 정리가 끝난 뒤에만 유튜브 자동 임베드를 적용한다 (안전 순서 고정).
+    embedVideos(doc.body);
     return doc.body.innerHTML;
   }
 
